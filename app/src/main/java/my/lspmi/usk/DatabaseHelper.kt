@@ -1,3 +1,4 @@
+
 package my.lspmi.usk
 
 import android.content.ContentValues
@@ -14,10 +15,13 @@ data class User(
     val phone: String
 )
 
-class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+class DatabaseHelper private constructor(context: Context) :
+    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+
     companion object {
         private const val DATABASE_NAME = "users.db"
         private const val DATABASE_VERSION = 1
+
         const val TABLE_USERS = "users"
         const val COLUMN_ID = "id"
         const val COLUMN_USERNAME = "username"
@@ -27,6 +31,7 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
 
         @Volatile
         private var instance: DatabaseHelper? = null
+
         fun getInstance(context: Context): DatabaseHelper {
             return instance ?: synchronized(this) {
                 instance ?: DatabaseHelper(context.applicationContext).also {
@@ -47,28 +52,35 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
                 $COLUMN_PHONE TEXT NOT NULL
             )
         """.trimIndent()
+
         db.execSQL(createTableQuery)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+    override fun onUpgrade(
+        db: SQLiteDatabase,
+        oldVersion: Int,
+        newVersion: Int
+    ) {
         db.execSQL("DROP TABLE IF EXISTS $TABLE_USERS")
         onCreate(db)
     }
 
     fun registerUser(user: User): Boolean {
-        val db = this.writableDatabase
+        val db = writableDatabase
+
         val values = ContentValues().apply {
             put(COLUMN_USERNAME, user.username)
             put(COLUMN_NAME, user.name)
             put(COLUMN_PASSWORD, user.password)
             put(COLUMN_PHONE, user.phone)
         }
-        val result = db.insert(TABLE_USERS, null, values)
-        return result != -1L
+
+        return db.insert(TABLE_USERS, null, values) != -1L
     }
 
     fun isUsernameTaken(username: String): Boolean {
-        val db = this.readableDatabase
+        val db = readableDatabase
+
         val cursor = db.query(
             TABLE_USERS,
             arrayOf(COLUMN_ID),
@@ -78,13 +90,14 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
             null,
             null
         )
-        val exists = cursor.count > 0
-        cursor.close()
+
+        val exists = cursor.use { it.moveToFirst() }
         return exists
     }
 
     fun loginUser(key: String, password: String): User? {
-        val db = this.readableDatabase
+        val db = readableDatabase
+
         val cursor = db.query(
             TABLE_USERS,
             arrayOf(
@@ -101,22 +114,24 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
             null
         )
 
-        var user: User? = null
-        if (cursor.moveToFirst()) {
-            val id = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_ID))
-            val userStr = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_USERNAME))
-            val name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_NAME))
-            val pass = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PASSWORD))
-            val phone = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHONE))
-            user = User(id, userStr, name, pass, phone)
+        return cursor.use {
+            if (it.moveToFirst()) {
+                User(
+                    id = it.getLong(it.getColumnIndexOrThrow(COLUMN_ID)),
+                    username = it.getString(it.getColumnIndexOrThrow(COLUMN_USERNAME)),
+                    name = it.getString(it.getColumnIndexOrThrow(COLUMN_NAME)),
+                    password = it.getString(it.getColumnIndexOrThrow(COLUMN_PASSWORD)),
+                    phone = it.getString(it.getColumnIndexOrThrow(COLUMN_PHONE))
+                )
+            } else {
+                null
+            }
         }
-        cursor.close()
-
-        return user
     }
 
     fun getUserByUsername(username: String): User? {
-        val db = this.readableDatabase
+        val db = readableDatabase
+
         val cursor = db.query(
             TABLE_USERS,
             arrayOf(
@@ -133,17 +148,19 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
             null
         )
 
-        var user: User? = null
-        if (cursor.moveToFirst()) {
-            val id = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_ID))
-            val userStr = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_USERNAME))
-            val name = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_NAME))
-            val pass = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PASSWORD))
-            val phone = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PHONE))
-            user = User(id, userStr, name, pass, phone)
+        return cursor.use {
+            if (it.moveToFirst()) {
+                User(
+                    id = it.getLong(it.getColumnIndexOrThrow(COLUMN_ID)),
+                    username = it.getString(it.getColumnIndexOrThrow(COLUMN_USERNAME)),
+                    name = it.getString(it.getColumnIndexOrThrow(COLUMN_NAME)),
+                    password = it.getString(it.getColumnIndexOrThrow(COLUMN_PASSWORD)),
+                    phone = it.getString(it.getColumnIndexOrThrow(COLUMN_PHONE))
+                )
+            } else {
+                null
+            }
         }
-        cursor.close()
-        return user
     }
 
     fun updateUser(
@@ -151,12 +168,33 @@ class DatabaseHelper private constructor(context : Context) : SQLiteOpenHelper(c
         newName: String,
         newPhone: String
     ): Boolean {
-        val db = this.writableDatabase
+        val db = writableDatabase
+
         val values = ContentValues().apply {
             put(COLUMN_NAME, newName)
             put(COLUMN_PHONE, newPhone)
         }
-        val rows = db.update(TABLE_USERS, values, "$COLUMN_USERNAME = ?", arrayOf(username))
+
+        val rows = db.update(
+            TABLE_USERS,
+            values,
+            "$COLUMN_USERNAME = ?",
+            arrayOf(username)
+        )
+
+        return rows > 0
+    }
+
+    // Menghapus akun berdasarkan username yang sedang login
+    fun deleteUser(username: String): Boolean {
+        val db = writableDatabase
+
+        val rows = db.delete(
+            TABLE_USERS,
+            "$COLUMN_USERNAME = ?",
+            arrayOf(username)
+        )
+
         return rows > 0
     }
 }
@@ -165,5 +203,6 @@ fun String.hashWith(algorithm: String): String {
     val bytes = MessageDigest
         .getInstance(algorithm)
         .digest(this.toByteArray(Charsets.UTF_8))
+
     return bytes.joinToString("") { "%02x".format(it) }
 }

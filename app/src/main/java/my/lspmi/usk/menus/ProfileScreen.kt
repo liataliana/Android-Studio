@@ -1,3 +1,4 @@
+
 package my.lspmi.usk.menus
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +11,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,15 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import my.lspmi.usk.DatabaseHelper
@@ -55,18 +51,19 @@ fun ProfileScreen(
     var name by remember(user) { mutableStateOf(user?.name ?: "") }
     var phone by remember(user) { mutableStateOf(user?.phone ?: "") }
 
-    var showAlert by remember { mutableStateOf(false) }
-
+    var showDeleteDialog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var isSuccess by remember { mutableStateOf(false) }
+    var editMode by remember { mutableStateOf(false) }
 
-    val phoneRegex = """^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$""".toRegex()
+    val phoneRegex =
+        """^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$""".toRegex()
 
-    val canSave = name.isNotBlank() && phone.isNotBlank() && phone.matches(phoneRegex)
+    val canSave = name.isNotBlank() &&
+            phone.isNotBlank() &&
+            phone.matches(phoneRegex)
 
     val scrollState = rememberScrollState()
-
-    var editMode by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -84,6 +81,7 @@ fun ProfileScreen(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 4.dp)
         )
+
         Text(
             text = "@${user?.username ?: ""}",
             style = MaterialTheme.typography.bodyMedium,
@@ -93,7 +91,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Full Name Field
         OutlinedTextField(
             value = name,
             onValueChange = {
@@ -112,20 +109,19 @@ fun ProfileScreen(
             readOnly = !editMode
         )
 
-        // Phone Field
         OutlinedTextField(
             value = phone,
             onValueChange = {
                 phone = it
                 message = ""
             },
-            label = { Text("Nomer Telepon") },
+            label = { Text("Nomor Telepon") },
             singleLine = true,
             isError = phone.isNotBlank() && !phone.matches(phoneRegex),
             supportingText = {
                 if (phone.isNotBlank() && !phone.matches(phoneRegex)) {
                     Text(
-                        text = "Nomer telepon tidak valid",
+                        text = "Nomor telepon tidak valid",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -140,11 +136,14 @@ fun ProfileScreen(
             readOnly = !editMode
         )
 
-        // Message Display
         if (message.isNotEmpty()) {
             Text(
                 text = message,
-                color = if (isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = if (isSuccess) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
@@ -159,8 +158,9 @@ fun ProfileScreen(
                             newName = name,
                             newPhone = phone
                         )
+
                         if (updated) {
-                            message = "Profill talah diperbarui"
+                            message = "Profil berhasil diperbarui"
                             isSuccess = true
                             onUserUpdated()
                             editMode = false
@@ -169,32 +169,126 @@ fun ProfileScreen(
                             isSuccess = false
                         }
                     }
-                    editMode = false
                 },
-                enabled = canSave,
+                enabled = canSave && user != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
                     .padding(bottom = 12.dp)
             ) {
-                Text(text = "Simpan Perubahan", style = MaterialTheme.typography.bodyLarge)
+                Text("Simpan Perubahan")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    name = user?.name ?: ""
+                    phone = user?.phone ?: ""
+                    editMode = false
+                    message = ""
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Text("Batal Edit")
             }
         } else {
             OutlinedButton(
                 onClick = {
                     editMode = true
+                    message = ""
                 },
-                enabled = canSave,
+                enabled = user != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .padding(bottom = 12.dp)
             ) {
-                Text(text = "Edit Profil", style = MaterialTheme.typography.bodyLarge)
+                Text("Edit Profil")
             }
         }
 
-
         Spacer(modifier = Modifier.height(32.dp))
+
+        // Tombol hapus akun
+        OutlinedButton(
+            onClick = {
+                showDeleteDialog = true
+            },
+            enabled = user != null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            )
+        ) {
+            Text("Hapus Akun")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Menghapus akun akan menghapus data akun secara permanen.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    // Dialog konfirmasi hapus akun
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+            },
+            title = {
+                Text(
+                    text = "Hapus Akun?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin menghapus akun " +
+                            "@${user?.username ?: ""}? " +
+                            "Data akun yang dihapus tidak dapat dikembalikan."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val username = user?.username
+
+                        if (username != null && dbHelper.deleteUser(username)) {
+                            showDeleteDialog = false
+
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(0) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            showDeleteDialog = false
+                            message = "Gagal menghapus akun. Silakan coba lagi."
+                            isSuccess = false
+                        }
+                    }
+                ) {
+                    Text(
+                        "Ya, Hapus",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
     }
 }
